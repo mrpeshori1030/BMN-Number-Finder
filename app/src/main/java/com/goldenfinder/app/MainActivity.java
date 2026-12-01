@@ -357,4 +357,91 @@ public class MainActivity extends AppCompatActivity {
 
     private void updatePresetHighlight() {
         for (int i = 0; i < presetBtns.size(); i++) {
-            Button b = preset
+            Button b = presetBtns.get(i);
+            String k = presetKeys.get(i);
+            String lbl = presetLabels.get(i);
+            boolean isSel = k.equals(selectedMode);
+            b.setText(isSel ? ("✅ " + lbl) : ("⚡ " + lbl));
+            b.setTextColor(isSel ? Color.BLACK : Color.WHITE);
+            b.setBackground(pressBox(isSel ? "#F59E0B" : "#1A2942", isSel ? "#FEF08A" : "#D4AF37", 8));
+        }
+    }
+
+    private void showCode9Dialog() {
+        if (locked) return;
+        EditText input = new EditText(this);
+        input.setHint("1 se 7 hindse likhein (e.g. 2324)");
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(7)});
+        input.setTextSize(16);
+        input.setTypeface(null, Typeface.BOLD);
+        String cur = etCustom.getText().toString().trim();
+        if (!cur.isEmpty() && cur.length() <= 7) input.setText(cur);
+
+        new AlertDialog.Builder(this)
+            .setTitle("⚡ 0330-0337 + 9 Strict Series")
+            .setMessage("Apne digits likhein (e.g. 2324). Select karne ke baad jab aap START AUTO HUNT dabayenge tabhi shuru hoga!")
+            .setView(input)
+            .setPositiveButton("✅ SELECT SERIES", (d, w) -> {
+                String val = input.getText().toString().trim();
+                if (val.isEmpty() || val.length() > 7) {
+                    Toast.makeText(this, "Meharbani karke 1 se 7 hindse likhein!", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                selectedMode = "CODE9"; mode = "CODE9"; loopCnt = 0; listIdx = 0; seqList.clear();
+                seqStart = Long.parseLong(val);
+                seqCur = seqStart;
+                seqLen = val.length();
+                seqEnd = (long) Math.pow(10, seqLen) - 1;
+                etCustom.setText(val);
+                updatePresetHighlight();
+                tvLive.setText("✅ Selected: 0330-0337 + 9 (" + val + ") — Ab ▶ START AUTO HUNT Dabaye");
+            })
+            .setNegativeButton("CANCEL", null)
+            .show();
+    }
+
+    private void selectGoldenMode(String mKey, String lbl) {
+        selectedMode = mKey; mode = mKey; loopCnt = 0; listIdx = 0; seqList.clear();
+        if ("ABABAB".equals(mKey)) {
+            for (int a = 1; a <= 98; a++) { String s = pad2(a); seqList.add(s + s + s); }
+        } else if ("XXXABAB".equals(mKey)) {
+            for (int x = 1; x <= 9; x++) for (int a = 1; a <= 98; a++) { String s = pad2(a); seqList.add("" + x + x + x + s + s); }
+        } else if ("ABABXAB".equals(mKey)) {
+            for (int a = 1; a <= 98; a++) { String s = pad2(a); for (int x = 0; x <= 9; x++) seqList.add(s + s + x + s); }
+        } else if ("ABXABAB".equals(mKey)) {
+            for (int a = 1; a <= 98; a++) { String s = pad2(a); for (int x = 0; x <= 9; x++) seqList.add(s + x + s + s); }
+        } else if ("ABABXXX".equals(mKey)) {
+            for (int a = 1; a <= 98; a++) { String s = pad2(a); for (int x = 0; x <= 9; x++) seqList.add(s + s + x + x + x); }
+        } else if ("AAABBB".equals(mKey)) {
+            for (int a = 1; a <= 9; a++) for (int b = 0; b <= 9; b++) if (a != b) seqList.add("" + a + a + a + b + b + b);
+        } else if ("AABBCC".equals(mKey)) {
+            for (int a = 1; a <= 9; a++) for (int b = 0; b <= 9; b++) for (int c = 0; c <= 9; c++) seqList.add("" + a + a + b + b + c + c);
+        } else if ("TETRA".equals(mKey)) {
+            for (int x = 0; x <= 9; x++) for (int a = 0; a <= 9; a++) if (x != a) { seqList.add("" + x + x + x + x + a); seqList.add("" + a + x + x + x + x); }
+        } else if ("LADDER".equals(mKey)) {
+            String[] ld = {"01234", "12345", "23456", "34567", "45678", "56789", "98765", "87654", "76543", "65432", "54321", "012345", "123456", "234567", "345678", "456789"};
+            Collections.addAll(seqList, ld);
+        } else if ("VIP786".equals(mKey)) {
+            String[] v7 = {"786786", "786000", "786111", "786222", "786333", "786444", "786555", "786666", "786777", "786888", "786999", "000786", "111786", "777786", "888786", "999786"};
+            Collections.addAll(seqList, v7);
+        } else if ("TRIPLE".equals(mKey)) {
+            for (int x = 0; x <= 9; x++) seqList.add("" + x + x + x);
+        }
+        if (!seqList.isEmpty()) etCustom.setText(seqList.get(0));
+        updatePresetHighlight();
+        tvLive.setText("✅ Selected: " + lbl + " — Ab ▶ START AUTO HUNT Dabaye");
+    }
+
+    private String nextPattern() {
+        if (!seqList.isEmpty()) {
+            if (listIdx >= seqList.size()) listIdx = 0;
+            return seqList.get(listIdx++);
+        }
+        if (seqCur > seqEnd) seqCur = seqStart;
+        String q = String.format(Locale.US, "%0" + seqLen + "d", seqCur);
+        seqCur++;
+        return q;
+    }
+
+    private String pad2(int v) { return v < 10 ? ("0" + v) : String.valueOf(v); }
