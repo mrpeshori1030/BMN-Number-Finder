@@ -489,12 +489,10 @@ public class MainActivity extends AppCompatActivity {
                                 boolean okPfx = n.startsWith("033") && n.charAt(3) >= '0' && n.charAt(3) <= '7';
                                 boolean match = false;
                                 if (isManual) {
-                                    match = okPfx && n.contains(q);
-                                    if (match) hitManual = true;
-                                } else if ("CODE9".equals(mode)) {
-                                    match = okPfx && n.charAt(4) == '9' && (q.isEmpty() || n.substring(4).contains(q));
-                                } else {
                                     match = okPfx && (q.isEmpty() || n.contains(q));
+                                    if (match) hitManual = true;
+                                } else {
+                                    match = okPfx && (q.isEmpty() || n.contains(q) || ("CODE9".equals(mode) && n.charAt(4) == '9'));
                                 }
                                 if (match) {
                                     String tag = isManual ? ("Manual: " + q) : ("CODE9".equals(mode) ? n.substring(0, 4) + "-9 + " + q : (selectedMode + ": " + q));
@@ -510,7 +508,7 @@ public class MainActivity extends AppCompatActivity {
                             }
                             if (isManual) {
                                 btnSearchMan.setText("🔍 MANUAL FINDER");
-                                tvLive.setText(hitManual ? "✅ MIL GAYA: \"" + q + "\" Desktop & WhatsApp Par Bhej Diya!" : "❌ \"" + q + "\" Available Nahi — Naya Likhein");
+                                tvLive.setText(hitManual ? "✅ MIL GAYA: \"" + q + "\" Screen & WhatsApp Par Bhej Diya!" : "❌ \"" + q + "\" Available Nahi — Naya Likhein");
                             }
                             if (added) saveData();
                             refreshUI();
@@ -541,6 +539,13 @@ public class MainActivity extends AppCompatActivity {
         busySearch = true;
         activeSearchQ = q;
         String js = "(function(){"
+            + "function isVis(el){"
+            + "  if(!el)return false;"
+            + "  var st=window.getComputedStyle(el);"
+            + "  if(st&&(st.display==='none'||st.visibility==='hidden'||parseFloat(st.opacity)===0))return false;"
+            + "  var r=el.getBoundingClientRect();"
+            + "  return r.width>0&&r.height>0;"
+            + "}"
             + "function fireRealClick(el){"
             + "  if(!el)return;"
             + "  var target=el.closest('button,a,input[type=submit],input[type=button]')||el;"
@@ -554,21 +559,24 @@ public class MainActivity extends AppCompatActivity {
             + "function readResults(){"
             + "  var out=[];"
             + "  var rx=/033\\d{8}/g;"
-            + "  var fullTxt=(document.body?document.body.innerText:'');"
-            + "  var cut=fullTxt.indexOf('Choose from below Special Numbers');"
-            + "  var topTxt=(cut>0)?fullTxt.substring(0,cut):fullTxt;"
-            + "  var m=topTxt.match(rx)||[];"
+            + "  var fullTxt=(document.body?(document.body.innerText||document.body.textContent||''):'');"
+            + "  var m=fullTxt.match(rx)||[];"
             + "  for(var x=0;x<m.length;x++)if(out.indexOf(m[x])===-1)out.push(m[x]);"
+            + "  document.querySelectorAll('input,select,span,div,td,li').forEach(function(el){"
+            + "    var raw=(el.value||el.innerText||'').replace(/[^0-9]/g,'');"
+            + "    var sub=raw.match(rx)||[];"
+            + "    for(var y=0;y<sub.length;y++)if(out.indexOf(sub[y])===-1)out.push(sub[y]);"
+            + "  });"
             + "  return out;"
             + "}"
             + "var oldStr=readResults().join(',');"
             + "document.querySelectorAll('div,button,span,a,label').forEach(function(e){var t=(e.innerText||'').trim();if(t.indexOf('" + offer + "')===0)try{e.click();}catch(x){}});"
-            + "var bestInp=document.querySelector('input[placeholder*=\"4-7\"],input[placeholder*=\"Digits\"],input[placeholder*=\"digits\"]');"
+            + "var bestInp=null;"
+            + "var allInps=Array.prototype.slice.call(document.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox]):not([type=submit]):not([type=button])'));"
+            + "bestInp=allInps.find(function(i){var ph=(i.placeholder||i.name||i.id||'').toLowerCase();return isVis(i)&&(ph.indexOf('4-7')!==-1||ph.indexOf('digit')!==-1||ph.indexOf('search')!==-1||ph.indexOf('num')!==-1||ph.indexOf('series')!==-1);})||allInps.find(isVis)||allInps[0]||null;"
             + "var searchBtn=null;"
-            + "document.querySelectorAll('button,a,span,div,input[type=submit],input[type=button]').forEach(function(b){"
-            + "  var tx=(b.innerText||b.value||'').trim();"
-            + "  if(tx==='Search')searchBtn=b;"
-            + "});"
+            + "var candBtns=Array.prototype.slice.call(document.querySelectorAll('button,a,span,div,input[type=submit],input[type=button]'));"
+            + "searchBtn=candBtns.find(function(b){var tx=((b.innerText||b.value||b.id||b.className||'')+'').trim().toLowerCase();return isVis(b)&&(tx==='search'||tx.indexOf('search')!==-1||tx.indexOf('find')!==-1);})||null;"
             + "if(!bestInp&&searchBtn&&searchBtn.parentElement){"
             + "  bestInp=searchBtn.parentElement.querySelector('input');"
             + "  if(!bestInp&&searchBtn.parentElement.parentElement)bestInp=searchBtn.parentElement.parentElement.querySelector('input');"
@@ -749,22 +757,4 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout row(int t, int b) { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.HORIZONTAL); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.setMargins(0, dp(t), 0, dp(b)); l.setLayoutParams(lp); return l; }
     private TextView txt(String s, String c, int sz) { TextView t = new TextView(this); t.setText(s); t.setTextColor(Color.parseColor(c)); t.setTextSize(sz); t.setTypeface(null, Typeface.BOLD); return t; }
     private TextView centerTxt(String s, String c, int sz) { TextView t = txt(s, c, sz); t.setGravity(Gravity.CENTER); return t; }
-    private EditText inp(String h, String hc, String bg, String st, int ht) { EditText e = new EditText(this); e.setHint(h); e.setHintTextColor(Color.parseColor(hc)); e.setTextColor(Color.WHITE); e.setTextSize(13); e.setTypeface(null, Typeface.BOLD); e.setBackground(box(bg, st, 7)); e.setPadding(dp(8), dp(6), dp(8), dp(6)); e.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(ht))); return e; }
-    private Button btn(String s, String bg, String st, int sz, int ht) {
-        Button b = new Button(this); b.setText(s); b.setTextColor(Color.WHITE); b.setTextSize(sz); b.setTypeface(null, Typeface.BOLD); b.setPadding(dp(4), 0, dp(4), 0);
-        b.setBackground(pressBox(bg, st, 8));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(ht), 1f); lp.setMargins(dp(2), 0, dp(2), 0); b.setLayoutParams(lp);
-        addPressAnim(b);
-        return b;
-    }
-    private GradientDrawable box(String bg, String st, int r) { GradientDrawable g = new GradientDrawable(); g.setColor(Color.parseColor(bg)); g.setStroke(dp(1), Color.parseColor(st)); g.setCornerRadius(dp(r)); return g; }
-    private Drawable pressBox(String bg, String st, int r) {
-        GradientDrawable base = box(bg, st, r);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#88FFFFFF")), base, base);
-        }
-        return base;
-    }
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-    @Override protected void onDestroy() { h.removeCallbacks(huntTask); h.removeCallbacks(syncTask); setBgMode(false); super.onDestroy(); }
-}
+    private EditText inp(String h, String hc, String bg, String st, int ht) { EditText e = new EditText(this); e.setHint(h); e.setHintTextColor(Color.parseColor(hc)); e.setTextColor(Color.WHITE); e.setTextSize(13); e.set
